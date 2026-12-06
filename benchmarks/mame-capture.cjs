@@ -76,7 +76,7 @@ async function captureMame(page, durationMs) {
         height: canvas.height,
         audioState: deck.audio.ctx?.state ?? "unavailable",
         audioPulls: end.audioPulls - start.audioPulls,
-        audioUnderflows: end.underflows - start.underflows,
+        audioSampleShortfalls: end.underflows - start.underflows,
         audioSilentPulls: end.silence - start.silence,
         stall: deck.stallReason(),
       };
