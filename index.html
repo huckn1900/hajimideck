@@ -1349,7 +1349,7 @@ const LIB = [
     bannerImg: "art/lamachin-marquee.jpg",
     cabinetImg: "art/lamachin-cabinet.jpg",
     cabinetCap: "实物柜机照：橙色双人柜机，两把枪挂在柜前支架上（GUNNER 1 / GUNNER 2），灯箱与牌面都在图里（来源：Zenius-I-Vanisher 的街机现场图廊）。灯箱用的是实物灯箱照片（SEGA / L.A. MACHINEGUNS / RAGE OF THE MACHINES 那块，450×117）。牌面屏幕用的是游戏自己的标题页截图（496×384，segaretro）。",
-    keys: [["投币", "5 / 6（引擎的投币键）"], ["开始", "1 / 2（2P）"], ["移动", "方向键"], ["关卡里瞄准", "鼠标指针：游戏自己画的那枚准星跟着它走"], ["关卡里开火", "鼠标左键，或左 Ctrl（引擎默认的射击键）"], ["选关页", "把指针移到关卡图上，按住鼠标左键，等任务简报出现。机器跑得慢时，简报结束到进关也会更久。"]],
+    keys: [["投币", "5 / 6（引擎的投币键）"], ["开始", "1 / 2（2P）"], ["移动", "方向键"], ["关卡里瞄准", "鼠标指针：游戏自己画的那枚准星跟着它走"], ["关卡里开火", "鼠标左键，或左 Ctrl（引擎默认的射击键）"], ["选关页", "用鼠标左键瞄准并点选关卡图。倒计时结束后会播放任务简报，随后进关。"]],
     notes: "原始街机基板版（MAME 的 model3 driver step 2.0：166 MHz PPC603r + Real3D）。这台柜现在是真的能玩：上电走它自己的自检页 → 标题与 attract → 三面板 SHOOT TO SELECT 选关页 → 真实关卡（LAS VEGAS / THE STRIP 那种街景，角色与霓虹都在画面里）；投币三枚被收下（屏角出现 CREDIT 3），方向键会换关，关卡里游戏自己画的青色准星跟着鼠标走，左键开火会改变画面。上一轮说的「鼠标选不中、准心漂移」有两个原因：一是输入设备类默认关着（MAME 的鼠标与光枪设备默认值为 0），而且 Emscripten 的 SDL 胶水只记下鼠标坐标、从不生成 SDL 鼠标事件，所以没有任何设备拿到指针——给声明了枪的柜传 -lightgun_device lightgun，并在 input_sdl3.cpp 的轮询里读 SDL_GetMouseState；二是坐标空间不一致，引擎按窗口（画布后备缓冲 424x384）归一化，页面原先写的是 CSS 布局坐标（540x489），准星因此永远顶在范围外，现在按后备缓冲换算。真正让它「不可玩」的是第三个原因，是引擎自己报出来的：:maincpu 每帧抛 drcuml_block::abort_compilation（90 秒里 554 帧抛出），模拟时钟停在 131s，画面就不再变化了。根因是这个 wasm 目标按名单允许 try/catch（scripts/genie.lua 里的 -s EXCEPTION_CATCHING_ALLOWED），名单外的函数其 try/catch 会被编译掉——PPC 的 ppc_device::code_compile_block 不在名单里，上游「清掉代码缓存再编一次」的兜底就没了。把它的 mangled 名加进名单之后，实测连续 90 秒里模拟时间从 132.5s 走到 158.3s，每一步画面都在变，瞄准与开火仍然生效。帧率实测（本地 8090，核心 model3_play_o3，工具 .fps-ab.ts 只数真正推进了机器的帧）：标题与选关页 23.4 帧/s（机器跑到真实速度的 40%），关卡里约 18 帧/s（约 29%）。浏览器里的帧数等于机器节奏乘柜机自己的 49 Hz；PPC603r 在这条 wasm 线上没有 JIT，成本是解释执行，所以 50 帧以上需要实时速度，本机到不了——这里只写实测数字，不写 60fps。这台柜没有声音：音源硬件被编出模拟，MAME 的驱动检查会打一条不影响运行的提示。",
     poster: `<svg viewBox="0 0 300 172" xmlns="http://www.w3.org/2000/svg">
       <defs><linearGradient id="lm" x1="0" y1="0" x2="1" y2="1">
@@ -3550,8 +3550,8 @@ requestAnimationFrame(poll);
     "原始采样不足": "raw sample shortfalls",
     "静音回调": "silent audio pulls",
     "画面原始 656×424，可见区 496×384 @57.5 Hz": "656×424 total raster, 496×384 visible at 57.5 Hz in upstream MAME",
-    "把指针移到关卡图上，按住鼠标左键，等任务简报出现。机器跑得慢时，简报结束到进关也会更久。":
-      "Aim at a stage card and hold the left mouse button until the mission briefing appears. The briefing takes longer when emulation runs slowly.",
+    "用鼠标左键瞄准并点选关卡图。倒计时结束后会播放任务简报，随后进关。":
+      "Aim at a stage card and click it with the left mouse button. The mission briefing starts after the countdown.",
     "机柜说明 ·": "Cabinet guide ·",
     "柜牌 · 说明": "Cabinet guide",
     "选择光盘 ·": "Choose disc ·",
