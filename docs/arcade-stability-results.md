@@ -34,3 +34,9 @@
 部署核对使用两个公开域名的 HTTPS 响应。GitHub Pages 当前未发原生隔离头。Cloudflare 对外发了 COOP，但 COEP 的字段名拼成 `Cross-Origin-Embedding-Policy`。本地提交已修正 Cloudflare 的配置。在测试浏览器固定经 HTTPS 验证的站点证书公钥后，两站初次导航载入 Service Worker。重新导航后都测到正确的 COOP/COEP、`crossOriginIsolated === true`、可用的 SharedArrayBuffer 构造器和 WebGPU API。游戏文件挂载和实际 Wii 游戏运行是后续验收。
 
 东京战争的真实 MAME 起机回归通过。诊断导出在东京战争和 Crisis Zone 均通过，验证了游戏、核心、阶段、设备 tag、异常类型、异常消息、堆栈以及 64 条记录上限。
+
+## 页面打磨
+
+首页使用现有 Tokyo Wars 素材的 WebP 版本，机柜卡片给开玩和说明独立入口。说明面板把启动放到标题旁边，操作逐行列出，技术细节可展开。游戏区按两侧面板占用的位置重新居中。
+
+Chromium 实测 1440、768、390 和 320 像素宽度时分别为 5、3、2 和 1 列，页面没有横向溢出。说明的键盘焦点、移动布局、返回机柜库、英文界面与首屏精选启动均通过。1280×900 下实际运行 Tokyo Wars 时，游戏机柜与操作说明之间留有 39 像素。
