@@ -2749,7 +2749,7 @@ async function launch(g, openPicker = false) {
     fitStage();
     // The console paces itself inside its engine, and its audio comes out of a SharedArrayBuffer
     // ring in a worker — neither wants the MAME pacing hook or the ScriptProcessor pump.
-    if (!dolphin) { retunePacing(); startPump(); installDiag(); }
+    if (!dolphin) { startPump(); installDiag(); }
     if (SHOW_FPS) state.machine.setShowFps?.(true);
     if (! $("diag").hidden) $("diag").textContent = diagLine();
   } catch (err) {
@@ -2835,31 +2835,6 @@ hud.onclick = (e) => {
   idle = 0;
 };
 $("canvas").addEventListener("dblclick", () => { if (!state.gun) state.machine?.toggleFullscreen(); });
-
-// jamma's pace60 skips a tick whenever the browser arrives 2ms early and, after a stall, resyncs
-// forward instead of catching up — so one hiccup leaves the game permanently behind real time
-// (MAME's overlay then reports "skip 0/10 52%"), which is also why audio drifts under and crackles.
-// This replaces that single hook with a 60Hz grid that tolerates normal vsync jitter and recovers
-// the lost frame on the next tick, while never bursting after a long stall.
-function retunePacing() {
-  const ml = window.MainLoop;
-  if (!ml?.preMainLoop || ml.__deckPaced) return;
-  ml.__deckPaced = true;
-  ml.preMainLoop.length = 0;
-  const FRAME = 1000 / 60;
-  let last = 0;
-  // Tick as often as the browser can, capped at 60/s. jamma's pace60 keeps a 16.7ms deadline and
-  // skips a tick whenever the browser arrives a few ms early, then resyncs; on a board whose tick
-  // costs ~30ms that made the presentation cadence alternate between a full frame and a cheap
-  // callback, which is what reads as flicker. A cap only engages when the machine is faster than
-  // realtime, so a slow cabinet is never throttled below what it can do.
-  ml.preMainLoop.push(() => {
-    const t = performance.now();
-    if (last && t - last < FRAME - 3) return false;
-    last = t;
-    return true;
-  });
-}
 
 function installDiag() {
   if (diag.installed) return;

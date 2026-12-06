@@ -1,12 +1,18 @@
 // ../jamma/src/index.ts
 var FRAME_MS = 1000 / 60;
 function pace60(now = () => performance.now()) {
-  let due = 0;
+  let previous = null;
+  let budget = FRAME_MS;
   return () => {
-    const t = now();
-    if (t < due - 2)
-      return false;
-    due = due && t - due < FRAME_MS ? due + FRAME_MS : t + FRAME_MS;
+    const time = now();
+    if (previous !== null) {
+      const elapsed = time - previous;
+      // Carry the fractional interval across refreshes. Discard old credit after a stall.
+      budget = elapsed >= 2 * FRAME_MS ? FRAME_MS : Math.min(budget + elapsed, 2 * FRAME_MS);
+    }
+    previous = time;
+    if (budget < FRAME_MS - 0.5) return false;
+    budget -= FRAME_MS;
     return true;
   };
 }
