@@ -1148,6 +1148,7 @@ const LIB = [
     id: "crszone", title: "Crisis Zone", year: "2000", maker: "Namco", gun: true,
     hw: "Namco System Super 223 · R4650（MIPS III）· CSZ1 MIU 设备 BIOS · 光枪（实体枪 + 踏板）",
     core: "namcos22_cz_autoinc",
+    sdlCanvas: true,
     roms: ["crszone.zip", "namco_csz1.zip"],
     posterImg: "art/crszone-flyer.jpg", bannerImg: "art/crszone-marquee.jpg",
     cabinetImg: "art/crszone-cabinet.jpg",
@@ -1844,7 +1845,7 @@ const SR = params.get("sr") === "0" ? 0 : (() => {
 // MAME prints "Average speed: N%" when the machine exits (video_manager::exit). The harnesses read
 // this to get MAME's own emulated-time/real-time ratio — the only ground truth for "weird speed".
 const bootLines = [];
-const PIN = params.get("pin") !== "0";
+const PIN = params.get("pin");
 const SHOW_FPS = params.get("fps") === "1";
 // ?pump=1 drives MAME's audio callback by hand: headless Chrome has no audio device, so the
 // ScriptProcessor graph never pulls and the counters stay zero. Pumping at the hardware rate
@@ -2573,6 +2574,7 @@ async function launch(g, openPicker = false) {
   // coin mechanism (its slot takes a disc), and its control overlay is a pad, not a stick or a gun.
   $("stage").dataset.engine = state.engine;
   state.gun = !!g.gun;
+  state.pinned = !dolphin && (PIN === "1" || (PIN !== "0" && !g.sdlCanvas));
   // A cabinet that draws smaller than the generic buffer names its own size (see bufSize above): take
   // it, and give the screen frame the same aspect ratio, so the picture fills the screen instead of
   // sitting in a corner of a mostly-black canvas. ?res= still overrides it, and a phone's full-bleed
@@ -2747,7 +2749,7 @@ async function launch(g, openPicker = false) {
     }
     fillKeySide(g);
     buildTouchPad(g);   // after the await, so the pad's own consts (PAD/GUN/TOUCH) are initialised
-    pinCanvas(g);
+    pinCanvas();
     fitStage();
     // The console paces itself inside its engine, and its audio comes out of a SharedArrayBuffer
     // ring in a worker — neither wants the MAME pacing hook or the ScriptProcessor pump.
@@ -2876,15 +2878,13 @@ function startPump() {
   }, 93);
 }
 
-function pinCanvas(g) {
+function pinCanvas() {
   // The console engine takes the canvas with transferControlToOffscreen(): once transferred, the
   // element's width/height belong to its worker and resizing it from here throws InvalidStateError.
   // Measured: the game ran at 64 core fps / 60 presented fps while the cabinet plate read REJECTED
   // because this function tried to pin 640x480 onto a canvas the engine already owns.
-  if (state.engine === "dolphin") return;
-  // This Model 3 cabinet can draw a viewport larger than the pinned buffer, clipping its
-  // menus and moving aim away from visible targets. Keep SDL's framebuffer and viewport paired.
-  if (!PIN || g.sdlCanvas) return;
+  // Some cabinets draw a larger viewport than the pinned buffer. Let SDL size both together.
+  if (!state.pinned) return;
   const cv = $("canvas");
   const fix = () => {
     const R = bufSize();
@@ -3413,7 +3413,7 @@ addEventListener("keydown", (e) => {
 
 // Exposed for the CDP harnesses (cdp-perf.ts / cdp-audio.ts / cdp-lightgun.ts) — not used by the UI.
 window.__deck = {
-  audio, diag, get res() { return bufSize(); }, get skip() { return state.skip; }, pin: PIN, pump: PUMP, showFps: SHOW_FPS,
+  audio, diag, get res() { return bufSize(); }, get skip() { return state.skip; }, get pin() { return state.pinned; }, pump: PUMP, showFps: SHOW_FPS,
   gun: () => state.gun, game: () => state.gameId, coin: coinPulse, gunPress, dropGun, pulse,
   gunDown: () => [...gunHold], heldKeys: () => [...held], touch: () => TOUCH,
   padLive: () => $("touchpad").classList.contains("live"), aimAt,
