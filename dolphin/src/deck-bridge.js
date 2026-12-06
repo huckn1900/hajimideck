@@ -11,13 +11,6 @@
 //    Emscripten's WORKERFS (Chromium's FileReaderSync rejects it), so the deck offers a file
 //    picker when the disc is not something the browser can read from disk.
 
-import { EmulatorHost } from "./core-host.js";
-import { AudioController } from "./audio.js";
-import { inputStateFromPressed, mergePressedSets, readGamepadInput, selectPreferredGamepad, WIIMOTE_BUTTON_BITS, WIIMOTE_IR } from "./input.js";
-
-// Static imports, not dynamic ones: these files are plain JS, and the engine itself (the 14.5 MB
-// wasm) is only fetched when a disc is actually mounted.
-
 // The configuration measured playable on Mario Kart Wii: software rasteriser, WebGPU presenter,
 // dual CPU, the guarded WASM JIT after a warm-up, tick pacing. Read by the host from location.search,
 // so the deck puts these on its own query before starting a Wii cabinet.
@@ -63,6 +56,11 @@ const DECK_KEYS = {
  * when the page asked for ?wiimote=1, so a cabinet without a lightgun never pays for it.
  */
 export async function startDolphin({ canvas, disc, onStatus = () => {}, fullscreenTarget = null, gun = null }) {
+  // The library only needs the capability checks. Load the emulator once a disc is picked.
+  const [{ EmulatorHost }, { AudioController }, input] = await Promise.all([
+    import("./core-host.js"), import("./audio.js"), import("./input.js"),
+  ]);
+  const { inputStateFromPressed, mergePressedSets, readGamepadInput, selectPreferredGamepad, WIIMOTE_BUTTON_BITS, WIIMOTE_IR } = input;
   // Two things are done to the engine's status lines before they reach the cabinet:
   //  * the upstream core drives its own frame loop — its protocol answers mountFile, runFrame and
   //    setInputState but has no start/pause, so EmulatorHost's legacy lifecycle requests come back as
