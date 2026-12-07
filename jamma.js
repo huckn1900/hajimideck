@@ -88,6 +88,12 @@ async function boot(opts) {
             fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
             fs.writeFile(path, bytes);
           }
+          if (opts.defaultEeprom) {
+            const dir = `/nvram/${opts.driver}`;
+            const path = `${dir}/eeprom`;
+            fs.mkdirTree(dir);
+            if (!fs.analyzePath(path).exists) fs.writeFile(path, opts.defaultEeprom);
+          }
         }
       ],
       onRuntimeInitialized: () => resolve(),
