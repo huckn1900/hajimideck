@@ -57,12 +57,28 @@ async function boot(opts) {
   if (booted)
     throw new Error("jamma: a machine is already running on this page");
   booted = true;
-  const roms = await Promise.all(Object.entries(opts.roms).map(async ([name, src]) => [name, await toBytes(src)]));
+  const romDownloads = Promise.all(Object.entries(opts.roms).map(async ([name, src]) => [name, await toBytes(src)]));
+  const roms = opts.loadCoreWithRoms ? null : await romDownloads;
   const { width, height } = opts.resolution ?? { width: 640, height: 480 };
   opts.canvas.id = "canvas";
   const coreBase = new URL(opts.core, location.href);
   await new Promise((resolve, reject) => {
-    window.Module = {
+    const mountRoms = (files) => {
+      const fs = window.FS;
+      fs.mkdirTree(ROM_DIR);
+      for (const [name, bytes] of files) {
+        const path = `${ROM_DIR}/${name}`;
+        fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+        fs.writeFile(path, bytes);
+      }
+      if (opts.defaultEeprom) {
+        const dir = `/nvram/${opts.driver}`;
+        const path = `${dir}/eeprom`;
+        fs.mkdirTree(dir);
+        if (!fs.analyzePath(path).exists) fs.writeFile(path, opts.defaultEeprom);
+      }
+    };
+    const module = window.Module = {
       canvas: opts.canvas,
       arguments: [
         opts.driver,
@@ -81,24 +97,24 @@ async function boot(opts) {
       printErr: opts.onStderr ?? ((s) => console.warn(s)),
       preRun: [
         () => {
-          const fs = window.FS;
-          fs.mkdirTree(ROM_DIR);
-          for (const [name, bytes] of roms) {
-            const path = `${ROM_DIR}/${name}`;
-            fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-            fs.writeFile(path, bytes);
-          }
-          if (opts.defaultEeprom) {
-            const dir = `/nvram/${opts.driver}`;
-            const path = `${dir}/eeprom`;
-            fs.mkdirTree(dir);
-            if (!fs.analyzePath(path).exists) fs.writeFile(path, opts.defaultEeprom);
-          }
+          if (roms) return mountRoms(roms);
+          // Let Emscripten compile while the archives download. Its main() still runs
+          // only after the complete set is mounted.
+          module.addRunDependency("deck-roms");
+          romDownloads.then(mountRoms).then(
+            () => module.removeRunDependency("deck-roms"),
+            (error) => {
+              module.noInitialRun = true;
+              reject(error);
+              module.removeRunDependency("deck-roms");
+            }
+          );
         }
       ],
       onRuntimeInitialized: () => resolve(),
       onAbort: (what) => reject(new Error(`jamma: core aborted: ${String(what)}`))
     };
+    if (!roms) romDownloads.catch(reject);
     const script = document.createElement("script");
     script.src = coreBase.href;
     script.onerror = () => reject(new Error(`jamma: failed to load ${coreBase.href}`));
