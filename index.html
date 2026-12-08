@@ -3124,7 +3124,7 @@ function installMachinegunsTrigger(canvas) {
 
   const capture = { capture: true };
   window.addEventListener("pointerdown", (event) => {
-    if (!event.isTrusted || event.pointerType !== "mouse" || event.button !== 0 || event.target !== canvas) return;
+    if (!event.isTrusted || event.pointerType !== "mouse" || event.button !== 0 || !overScreen(event.clientX, event.clientY)) return;
     release();
     pointerId = event.pointerId;
     pressedAt = frames;
@@ -3179,7 +3179,7 @@ window.addEventListener("contextmenu", (e) => {
   pedalTap();
 });
 window.addEventListener("mousedown", (e) => {
-  if (!state.gun || !state.machine || e.target !== liveScreen()) return;
+  if (!state.gun || !state.machine || !overScreen(e.clientX, e.clientY)) return;
   e.preventDefault();
   if (e.button === 0 && !state.nativeGunTrigger) gunPress(GUN.trigger, true);
   else if (e.button === 2) pedalTap();
