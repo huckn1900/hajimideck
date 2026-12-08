@@ -1526,12 +1526,15 @@ const simTime = () => {
   if (sim.fn === null) {
     // Cores other than namcos22 do not export this symbol, and cwrap on a missing export hands back a
     // non-callable value rather than throwing — so resolve to false when it is not a function.
-    let fn = false;
+    // Cache only a RESOLVED function: cwrap against a Module that has not instantiated yet
+    // hands back a non-callable, and caching that false poisoned simTime() for the whole
+    // session on cores that DO export the symbol (observed: null on one CF cz run, 0.7218
+    // on a rerun of the same host). Keep retrying while unresolved; cores that never export
+    // the symbol simply keep paying the typeof check.
     try {
       const f = window.Module?.cwrap ? window.Module.cwrap("emscripten_sim_time", "number", []) : undefined;
-      if (typeof f === "function") fn = f;
-    } catch { fn = false; }
-    sim.fn = fn;
+      if (typeof f === "function") sim.fn = f;
+    } catch { /* not ready yet — retry on the next call */ }
   }
   return typeof sim.fn === "function" ? sim.fn() : null;
 };
